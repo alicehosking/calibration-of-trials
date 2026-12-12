@@ -47,50 +47,50 @@ set_flextable_defaults(
 
 
 #function to create cumulative incidence from rates of event and competing event.
-make_cumulative <- function(rate_main_t1, rate_main_t2,
-                            rate_comp_t1, rate_comp_t2,
-                            t1_times, t2_times,
-                            nrep = length(rate_main_t1)) {
-  #check inputting correct data
-  stopifnot(length(rate_main_t1) == nrep, length(rate_main_t2) == nrep,
-            length(rate_comp_t1) == nrep, length(rate_comp_t2) == nrep)
-  #endpoint of t1
-  T1 <- max(t1_times)
-  
-  #subfunction to calculate cumulative incidence. As we have two different time periods, need to explicitly define start and end points.
-  cif <- function(times, lam_j, lam_tot, S0 = 1, F0 = 0, origin = 0) {
-    t_rel <- rep(times - origin, each = nrep)
-    lam_j   <- rep(lam_j,   times = length(times))
-    lam_tot <- rep(lam_tot, times = length(times))
-    F0 + rep(S0, length(times)) * (lam_j / lam_tot) * (1 - exp(-lam_tot * t_rel))
-  }
-  
-  #total event rates
-  tot1 <- rate_main_t1 + rate_comp_t1
-  tot2 <- rate_main_t2 + rate_comp_t2
-
-  # time period 1
-  main1 <- cif(t1_times, rate_main_t1, tot1)
-  comp1 <- cif(t1_times, rate_comp_t1, tot1)
-
-  # state at end of time period 1
-  S_T1    <- exp(-tot1 * T1)
-  main_T1 <- (rate_main_t1 / tot1) * (1 - S_T1)
-  comp_T1 <- (rate_comp_t1 / tot1) * (1 - S_T1)
-
-  # time period 2
-  main2 <- cif(t2_times, rate_main_t2, tot2, S0 = S_T1, F0 = main_T1, origin = T1)
-  comp2 <- cif(t2_times, rate_comp_t2, tot2, S0 = S_T1, F0 = comp_T1, origin = T1)
-  
-  # return overall
-  data.frame(
-    time      = rep(c(t1_times, t2_times), each = nrep),
-    rep       = rep(seq_len(nrep), times = length(t1_times) + length(t2_times)),
-    cif_main  = c(main1, main2),
-    cif_comp  = c(comp1, comp2),
-    cif_any   = c(main1, main2) + c(comp1, comp2)
-  )
-}
+# make_cumulative <- function(rate_main_t1, rate_main_t2,
+#                             rate_comp_t1, rate_comp_t2,
+#                             t1_times, t2_times,
+#                             nrep = length(rate_main_t1)) {
+#   #check inputting correct data
+#   stopifnot(length(rate_main_t1) == nrep, length(rate_main_t2) == nrep,
+#             length(rate_comp_t1) == nrep, length(rate_comp_t2) == nrep)
+#   #endpoint of t1
+#   T1 <- max(t1_times)
+#   
+#   #subfunction to calculate cumulative incidence. As we have two different time periods, need to explicitly define start and end points.
+#   cif <- function(times, lam_j, lam_tot, S0 = 1, F0 = 0, origin = 0) {
+#     t_rel <- rep(times - origin, each = nrep)
+#     lam_j   <- rep(lam_j,   times = length(times))
+#     lam_tot <- rep(lam_tot, times = length(times))
+#     F0 + rep(S0, length(times)) * (lam_j / lam_tot) * (1 - exp(-lam_tot * t_rel))
+#   }
+#   
+#   #total event rates
+#   tot1 <- rate_main_t1 + rate_comp_t1
+#   tot2 <- rate_main_t2 + rate_comp_t2
+# 
+#   # time period 1
+#   main1 <- cif(t1_times, rate_main_t1, tot1)
+#   comp1 <- cif(t1_times, rate_comp_t1, tot1)
+# 
+#   # state at end of time period 1
+#   S_T1    <- exp(-tot1 * T1)
+#   main_T1 <- (rate_main_t1 / tot1) * (1 - S_T1)
+#   comp_T1 <- (rate_comp_t1 / tot1) * (1 - S_T1)
+# 
+#   # time period 2
+#   main2 <- cif(t2_times, rate_main_t2, tot2, S0 = S_T1, F0 = main_T1, origin = T1)
+#   comp2 <- cif(t2_times, rate_comp_t2, tot2, S0 = S_T1, F0 = comp_T1, origin = T1)
+#   
+#   # return overall
+#   data.frame(
+#     time      = rep(c(t1_times, t2_times), each = nrep),
+#     rep       = rep(seq_len(nrep), times = length(t1_times) + length(t2_times)),
+#     cif_main  = c(main1, main2),
+#     cif_comp  = c(comp1, comp2),
+#     cif_any   = c(main1, main2) + c(comp1, comp2)
+#   )
+# }
 
 
 #Function to generate mean and ci of each day.
@@ -107,11 +107,73 @@ get_cis <- function(x, times){
                   mean_comp=mean(cif_comp,na.rm=T), 
                   l_ci_comp=quantile(cif_comp, probs=0.025,na.rm=T),
                   u_ci_comp=quantile(cif_comp, probs=0.975,na.rm=T), 
-                  mean_both=mean(cif_any,na.rm=T), 
-                  l_ci_both=quantile(cif_any, probs=0.025,na.rm=T), 
-                  u_ci_both=quantile(cif_any, probs=0.975,na.rm=T)), by=index]
+                  mean_str=mean(net_main,na.rm=T), 
+                  l_ci_str=quantile(net_main, probs=0.025,na.rm=T), 
+                  u_ci_str=quantile(net_main, probs=0.975,na.rm=T)), by=index]
   return(df_sum)
 }
+
+
+
+make_cumulative <- function(rate_main_t1, rate_main_t2,
+                            rate_comp_t1, rate_comp_t2,
+                            t1_times, t2_times,
+                            nrep = length(rate_main_t1)) {
+  stopifnot(length(rate_main_t1) == nrep, length(rate_main_t2) == nrep,
+            length(rate_comp_t1) == nrep, length(rate_comp_t2) == nrep)
+  T1 <- max(t1_times)
+  stopifnot(all(t2_times >= T1))  # t2_times are on the absolute time scale
+
+  cif <- function(times, lam_j, lam_tot, S0 = 1, F0 = 0, origin = 0) {
+    n       <- length(times)
+    t_rel   <- rep(times - origin, each = nrep)
+    lam_j   <- rep(lam_j,   times = n)
+    lam_tot <- rep(lam_tot, times = n)
+    # guard against 0/0 when both rates are zero
+    frac <- ifelse(lam_tot > 0, lam_j / lam_tot, 0)
+    rep(F0, length.out = nrep * n) +
+      rep(S0, times = n) * frac * (1 - exp(-lam_tot * t_rel))
+  }
+
+  tot1 <- rate_main_t1 + rate_comp_t1
+  tot2 <- rate_main_t2 + rate_comp_t2
+
+  # period 1
+  main1 <- cif(t1_times, rate_main_t1, tot1)
+  comp1 <- cif(t1_times, rate_comp_t1, tot1)
+
+  # state at end of period 1
+  S_T1    <- exp(-tot1 * T1)
+  main_T1 <- ifelse(tot1 > 0, rate_main_t1 / tot1, 0) * (1 - S_T1)
+  comp_T1 <- ifelse(tot1 > 0, rate_comp_t1 / tot1, 0) * (1 - S_T1)
+
+  # period 2
+  main2 <- cif(t2_times, rate_main_t2, tot2, S0 = S_T1, F0 = main_T1, origin = T1)
+  comp2 <- cif(t2_times, rate_comp_t2, tot2, S0 = S_T1, F0 = comp_T1, origin = T1)
+
+  # net risk of main event IGNORING competing risk (equivalent to 1 - KM)
+  H1 <- rep(rate_main_t1, times = length(t1_times)) * rep(t1_times, each = nrep)
+  H2 <- rep(rate_main_t1 * T1, times = length(t2_times)) +
+        rep(rate_main_t2, times = length(t2_times)) * rep(t2_times - T1, each = nrep)
+  net_main <- 1 - exp(-c(H1, H2))
+
+  cif_main <- c(main1, main2)
+  cif_comp <- c(comp1, comp2)
+
+  data.frame(
+    time          = rep(c(t1_times, t2_times), each = nrep),
+    rep           = rep(seq_len(nrep), times = length(t1_times) + length(t2_times)),
+    cif_main      = cif_main,          # risk of event, ACCOUNTING for competing risk
+    cif_comp      = cif_comp,          # risk of competing event
+    cif_any       = cif_main + cif_comp,
+    net_main      = net_main,          # risk of event, IGNORING competing risk
+    overestimate  = net_main - cif_main  # bias from ignoring competing risk
+  )
+}
+
+
+
+
 
 
 
@@ -171,7 +233,7 @@ plot_arr_one <- function (arr_per_strata, arr_combined){
   q<- arr_combined
 
     p_1 <- ggplot(data=z)+
-    geom_smooth( aes(x =time, y = mean_both, colour=strata), linewidth=0.5, linetype="dashed", se=FALSE)+
+    geom_smooth( aes(x =time, y = mean_main, colour=strata), linewidth=0.5, linetype="dashed", se=FALSE)+
     geom_smooth( data=q,aes(x =time_point, y = mean, colour="#377EB8"), linewidth=1, se=FALSE)+
     geom_ribbon(data=q, aes(ymin = l_ci, ymax = u_ci, x=time_point),fill= "#377EB8",alpha=0.1)+ 
     scale_x_continuous("Time (years)", breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
@@ -194,8 +256,8 @@ plot_strata<- function(z){
   
   
   plot_str<- ggplot(data=z)+
-  geom_smooth( aes(x =time, y = mean_both,color=strata), linewidth=0.5, linetype="dashed", se=FALSE)+
-  geom_ribbon( aes(ymin = l_ci_both, ymax = u_ci_both, x=time,fill=strata),alpha=0.1)+ 
+  geom_smooth( aes(x =time, y = mean_main,color=strata), linewidth=0.5, linetype="dashed", se=FALSE)+
+  geom_ribbon( aes(ymin = l_ci_main, ymax = u_ci_main, x=time,fill=strata),alpha=0.1)+ 
   facet_wrap(facets="strata", ncol=4, nrow=2)+
   scale_x_continuous("Time (years)", breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
                labels = c(0,1,2,3,4,5,6), limits=c(0,2300)) +
@@ -301,9 +363,9 @@ $$ARR = 1/(\lambda_u - \lambda_u \times RR_{overall})$$
 
 ### Absolute risk in the presence of competing risks
 
-People with intracerebral haemorrhage have a high mortality, and this might have a significant effect on the absolute efficacy of treatment for particular groups. We now take into account competing risk of death from a non-stroke cause.
+People with intracerebral haemorrhage have a high mortality, and this might have a important effect on the absolute efficacy of treatment for particular groups. We now take into account competing risk of death from a non-stroke cause.
 
-Assuming exponential event rate across $\tau_1$ and $\tau_2$, we calculate the event rate, the standard error, and simulate a normally distributed sample. 
+Assuming exponential event rate for $\tau_1$ and $\tau_2$, we calculate the event rate, the standard error, and simulate a normally distributed sample. 
 
 The competing risk of death might not be independent of treatment with the study drug, since we would expect antihypertensives to reduce death from other cardiovascular causes. We therefore perform two analysis; first, with no effect on competing risk of the study drug; and second, we include a hazard ratio for the competing risk between the placebo arm and treatment arm, for $\text{t}_1$ and $\text{t}_2$ and for individual strata.
 
@@ -571,7 +633,7 @@ ft_rates2
 <!-- ``` -->
 
 
-### Hazard ratios for each stratum
+### Hazard ratios for recurrent stroke for each stratum
 
 These hazard ratios are extracted from TRIDENT.
 
@@ -597,10 +659,10 @@ setDT(hrs_t2)
 ```{r hr for t1}
 hrs_t1_for_tab <-round(hrs_t1,2)
 
-hrs_t1_for_tab[, Stratum:= strata_y][, "HR (95%CI) T1":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci"):=NULL ]
+hrs_t1_for_tab[, Stratum:= strata_y][, "Treatment HR (95%CI) T1":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci"):=NULL ]
 
 hrs_t2_for_tab <-round(hrs_t2,2)
-hrs_t2_for_tab[, Stratum:= strata_y][, "HR (95%CI) T2":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci"):=NULL ]
+hrs_t2_for_tab[, Stratum:= strata_y][, "Treatment HR (95%CI) T2":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci"):=NULL ]
 
 hrs_both_times_tab<- merge(hrs_t1_for_tab, hrs_t2_for_tab, by="Stratum")
 
@@ -720,11 +782,11 @@ risk_ratio_for_plot_t2<- risk_ratio_for_plot_t2%>% mutate(V1= factor(V1, levels=
 
 rr_means_t1<- risk_ratio_for_plot_t1%>%
   group_by(V1)%>%
-  summarize(means_t1=round(mean(as.numeric(V2)),3))
+  summarize(means_t1=round(exp(mean(log(as.numeric(V2)))),3))
   
 rr_means_t2<- risk_ratio_for_plot_t2%>%
   group_by(V1)%>%
-  summarize(means_t2=round(mean(as.numeric(V2)),3))
+  summarize(means_t2=round(exp(mean(log(as.numeric(V2)))),3))
 
 
 ```
@@ -781,6 +843,8 @@ ggsave("Plots/Simulated risk ratios, t2.jpg", device=ragg::agg_jpeg, dpi=1600, h
 ### Pooled risk ratio
 
 ```{r pooling hrs}
+
+#risk ratios are collapsible hence valid to take weighted mean.
 #matrix of risk ratios at t1, one column per stratum
 
 rr_t1<-matrix(risk_ratio_t1, ncol=length(strata_y))
@@ -894,8 +958,8 @@ plots_rec_str<- list()
 arms_x1<- list()
 for(i in 1:length(strata_y)){
   
-  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
+arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_str, l_ci = pl_2_cis[[i]]$l_ci_str, u_ci=pl_2_cis[[i]]$u_ci_str),
+                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_str, l_ci = tx_2_cis[[i]]$l_ci_str, u_ci=tx_2_cis[[i]]$u_ci_str))
   
   ## Create plots
   setDT(arms_x1[[i]])
@@ -931,18 +995,18 @@ for(i in 1:length(strata_y)){
 
 ```{r both outcome plots comp 1,fig.width=12, fig.height=6,  results='hide'}
 
-plot_both<- list()
+plot_main<- list()
 for(i in 1:length(strata_y)){
   
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_both, l_ci = pl_2_cis[[i]]$l_ci_both, u_ci=pl_2_cis[[i]]$u_ci_both),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_both, l_ci = tx_2_cis[[i]]$l_ci_both, u_ci=tx_2_cis[[i]]$u_ci_both))
+  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
   ## set upper limit on upper ci of 1 so it plots properly
   arms_x3<- arms_x3%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
   ## Create plots
-  plot_both[[i]] <- plot_strata_rates(arms_x3)
+  plot_main[[i]] <- plot_strata_rates(arms_x3)
 }
 
-(plot_both[[1]]|plot_both[[2]]|plot_both[[3]]|plot_both[[4]])/(plot_both[[5]]|plot_both[[6]]|plot_both[[7]]|plot_both[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
+(plot_main[[1]]|plot_main[[2]]|plot_main[[3]]|plot_main[[4]])/(plot_main[[5]]|plot_main[[6]]|plot_main[[7]]|plot_main[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
 
 ```
 
@@ -958,12 +1022,12 @@ for(i in 1:length(strata_y)){
   arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
   setDT(arr_cis[[i]])
   arr_cis[[i]][, time:= all_times]
-  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_both", "l_ci_both", "u_ci_both") ]
-  arr_cis_select[, mean_both:= round(mean_both*100,1)][, u_ci_both:=round(u_ci_both*100,1)][, l_ci_both:=round(l_ci_both*100,1)]
+  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
+  arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
   colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
   
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_both, l_ci = pl_2_cis[[i]]$l_ci_both, u_ci=pl_2_cis[[i]]$u_ci_both),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_both, l_ci = tx_2_cis[[i]]$l_ci_both, u_ci=tx_2_cis[[i]]$u_ci_both))
+  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
   
   setDT(arms_x3)
   arms3_select <- arms_x3[obs.times %in% times_for_tables]
@@ -1002,7 +1066,7 @@ ft_combined
 arr_rel_cols<- list()
 for(i in 1: length(strata_y)){
 setDT(arr_cis[[i]])
-arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_both", "l_ci_both", "u_ci_both")][, strata:=strata_y[i]][, mean_both:= 100*mean_both][, l_ci_both:= 100*l_ci_both] [,u_ci_both:= 100*u_ci_both]
+arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
 }
 
 arr_all <- do.call(rbind.data.frame, arr_rel_cols)
@@ -1064,17 +1128,19 @@ setDT(HR_comp_t2)
 ### make version to print
 hrs_comp_t1_for_tab <-round(HR_comp_t1,2)
 
-hrs_comp_t1_for_tab<-hrs_comp_t1_for_tab[, Stratum:= strata_y][, "HR (95%CI) T1":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci", "log_se", "log_hr", "se"):=NULL ]
+hrs_comp_t1_for_tab<-hrs_comp_t1_for_tab[, Stratum:= strata_y][, "Comp risk HR (95%CI) T1":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci", "log_se", "log_hr", "se"):=NULL ]
 
 hrs_comp_t2_for_tab <-round(HR_comp_t2,2)
-hrs_comp_t2_for_tab <- hrs_comp_t2_for_tab[, Stratum:= strata_y][, "HR (95%CI) T2":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci", "log_se", "log_hr", "se"):=NULL ]
+hrs_comp_t2_for_tab <- hrs_comp_t2_for_tab[, Stratum:= strata_y][, "Comp risk HR (95%CI) T2":= paste(HR, " (", l_ci, "-", u_ci, ")", sep="")][,c("HR","l_ci","u_ci", "log_se", "log_hr", "se"):=NULL ]
 
 hrs_comp_both_times_tab<- merge(hrs_comp_t1_for_tab, hrs_comp_t2_for_tab, by="Stratum")
 
 hrs_comp_both_times_tab$Stratum<- factor(hrs_comp_both_times_tab$Stratum, levels=strata_y, ordered=T)
 hrs_comp_both_times_tab<- hrs_comp_both_times_tab%>%arrange(hrs_comp_both_times_tab, hrs_comp_both_times_tab$Stratum)
 
-ft_hr_t1<- flextable(hrs_comp_both_times_tab)
+both_hr_tab<- merge(hrs_both_times_tab,hrs_comp_both_times_tab, by="Stratum")
+
+ft_hr_t1<- flextable(both_hr_tab)
 #ft_hr_t1<- set_header_labels(ft_hr_t1, HR="Hazard ratio", l_ci="Lower CI", u_ci="Upper CI")
 ft_hr_t1_a <- width(ft_hr_t1,width=dim_pretty(ft_hr_t1)$widths)
 ft_hr_t1_a
@@ -1204,8 +1270,8 @@ plots_rec_str<- list()
 arms_x1<- list()
 for(i in 1:length(strata_y)){
   
-  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
+  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_str, l_ci = pl_2_cis[[i]]$l_ci_str, u_ci=pl_2_cis[[i]]$u_ci_str),
+                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_str, l_ci = tx_2_cis[[i]]$l_ci_str, u_ci=tx_2_cis[[i]]$u_ci_str))
   
   ## Create plots
   setDT(arms_x1[[i]])
@@ -1213,6 +1279,38 @@ for(i in 1:length(strata_y)){
 }
 
 (plots_rec_str[[1]]|plots_rec_str[[2]]|plots_rec_str[[3]]|plots_rec_str[[4]])/(plots_rec_str[[5]]|plots_rec_str[[6]]|plots_rec_str[[7]]|plots_rec_str[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke for each stratum")
+
+# idx <- function(i) ((i - 1) * nrep + 1):(i * nrep)
+# i <- 1
+# summary(exp(log_lambda_u_comp[[2]][idx(i)]))     # placebo death rate
+# summary(exp(log_lambda_t_comp_t1[[2]][idx(i)]))  # should be LOWER if drug reduces death
+# summary(exp(log_lambda_t_comp_t2[[2]][idx(i)]))
+# 
+# 
+# comp_u  <- exp(log_lambda_u_comp[[2]])
+# comp_t1 <- exp(log_lambda_t_comp_t1[[2]])
+# comp_t2 <- exp(log_lambda_t_comp_t2[[2]])
+# r <- idx(1)
+# 
+# pl  <- make_cumulative(lambda_u_sim[r], lambda_u_sim[r], comp_u[r], comp_u[r],
+#                        t1_times = t1_times, t2_times = t2_times)
+# tx  <- make_cumulative(lambda_t1_sim[r], lambda_t2_sim[r], comp_t1[r], comp_t2[r],
+#                        t1_times = t1_times, t2_times = t2_times)
+# tx0 <- make_cumulative(lambda_t1_sim[r], lambda_t2_sim[r], comp_u[r], comp_u[r],
+#                        t1_times = t1_times, t2_times = t2_times)   # drug has no death effect
+# 
+# chk <- data.frame(
+#   time          = pl$time,
+#   arr_net       = pl$net_main - tx$net_main,   # ignores death
+#   arr_cr_nodeff = pl$cif_main - tx0$cif_main,  # death accounted for, no drug effect on death
+#   arr_cr        = pl$cif_main - tx$cif_main    # death accounted for, with drug effect on death
+# )
+# aggregate(. ~ time, data = chk, FUN = median)
+
+r <- idx(2)
+summary(lambda_t1_sim[r] / lambda_u_sim[r])  # implied HR, period 1
+summary(lambda_t2_sim[r] / lambda_u_sim[r])  # implied HR, period 2
+mean(lambda_t1_sim[r] < lambda_u_sim[r])  
 
 ```
 
@@ -1240,22 +1338,22 @@ for(i in 1:length(strata_y)){
 
 ```{r both outcome plots,fig.width=12, fig.height=6,  results='asis'}
 
-plot_both= list()
+plot_main= list()
 for(i in 1:length(strata_y)){
   
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_both, l_ci = pl_2_cis[[i]]$l_ci_both, u_ci=pl_2_cis[[i]]$u_ci_both),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_both, l_ci = tx_2_cis[[i]]$l_ci_both, u_ci=tx_2_cis[[i]]$u_ci_both))
+  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
   
   
   ## set upper limit on upper ci of 1 so it plots properly
   
   arms_x3<- arms_x3%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
   ## Create plots
-  plot_both[[i]] <- plot_strata_rates(arms_x3)
+  plot_main[[i]] <- plot_strata_rates(arms_x3)
 
 }
 
-(plot_both[[1]]|plot_both[[2]]|plot_both[[3]]|plot_both[[4]])/(plot_both[[5]]|plot_both[[6]]|plot_both[[7]]|plot_both[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
+(plot_main[[1]]|plot_main[[2]]|plot_main[[3]]|plot_main[[4]])/(plot_main[[5]]|plot_main[[6]]|plot_main[[7]]|plot_main[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
 
 ```
 
@@ -1272,13 +1370,13 @@ for(i in 1:length(strata_y)){
   arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
   setDT(arr_cis[[i]])
   arr_cis[[i]][, time:= all_times]
-  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_both", "l_ci_both", "u_ci_both") ]
-  arr_cis_select[, mean_both:= round(mean_both*100,1)][, u_ci_both:=round(u_ci_both*100,1)][, l_ci_both:=round(l_ci_both*100,1)]
+  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
+  arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
   
   colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
   
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_both, l_ci = pl_2_cis[[i]]$l_ci_both, u_ci=pl_2_cis[[i]]$u_ci_both),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_both, l_ci = tx_2_cis[[i]]$l_ci_both, u_ci=tx_2_cis[[i]]$u_ci_both))
+  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
   
   setDT(arms_x3)
   arms3_select <- arms_x3[obs.times %in% times_for_tables]
@@ -1319,7 +1417,7 @@ ft_combined
 arr_rel_cols<- list()
 for(i in 1: length(strata_y)){
 setDT(arr_cis[[i]])
-arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_both", "l_ci_both", "u_ci_both")][, strata:=strata_y[i]][, mean_both:= 100*mean_both][, l_ci_both:= 100*l_ci_both] [,u_ci_both:= 100*u_ci_both]
+arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
 }
 
 arr_all <- do.call(rbind.data.frame, arr_rel_cols)
@@ -1413,8 +1511,8 @@ plots_rec_str<- list()
 arms_x1<- list()
 for(i in 1:length(strata_y)){
   
-  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
+  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_str, l_ci = pl_2_cis[[i]]$l_ci_str, u_ci=pl_2_cis[[i]]$u_ci_str),
+                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_str, l_ci = tx_2_cis[[i]]$l_ci_str, u_ci=tx_2_cis[[i]]$u_ci_str))
   
   ## Create plots
   setDT(arms_x1[[i]])
@@ -1449,22 +1547,22 @@ for(i in 1:length(strata_y)){
 
 ```{r both outcome plots 0,fig.width=12, fig.height=6,  results='asis'}
 
-plot_both= list()
+plot_main= list()
 for(i in 1:length(strata_y)){
   
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_both, l_ci = pl_2_cis[[i]]$l_ci_both, u_ci=pl_2_cis[[i]]$u_ci_both),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_both, l_ci = tx_2_cis[[i]]$l_ci_both, u_ci=tx_2_cis[[i]]$u_ci_both))
+  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
   
   
   ## set upper limit on upper ci of 1 so it plots properly
   
   arms_x3<- arms_x3%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
   ## Create plots
-  plot_both[[i]] <- plot_strata_rates(arms_x3)
+  plot_main[[i]] <- plot_strata_rates(arms_x3)
 
 }
 
-(plot_both[[1]]|plot_both[[2]]|plot_both[[3]]|plot_both[[4]])/(plot_both[[5]]|plot_both[[6]]|plot_both[[7]]|plot_both[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
+(plot_main[[1]]|plot_main[[2]]|plot_main[[3]]|plot_main[[4]])/(plot_main[[5]]|plot_main[[6]]|plot_main[[7]]|plot_main[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
 
 ```
 
@@ -1482,13 +1580,13 @@ for(i in 1:length(strata_y)){
   arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
   setDT(arr_cis[[i]])
   arr_cis[[i]][, time:= all_times]
-  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_both", "l_ci_both", "u_ci_both") ]
-  arr_cis_select[, mean_both:= round(mean_both*100,1)][, u_ci_both:=round(u_ci_both*100,1)][, l_ci_both:=round(l_ci_both*100,1)]
+  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
+  arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
   
   colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
   
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_both, l_ci = pl_2_cis[[i]]$l_ci_both, u_ci=pl_2_cis[[i]]$u_ci_both),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_both, l_ci = tx_2_cis[[i]]$l_ci_both, u_ci=tx_2_cis[[i]]$u_ci_both))
+  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
   
   setDT(arms_x3)
   arms3_select <- arms_x3[obs.times %in% times_for_tables]
@@ -1529,7 +1627,7 @@ ft_combined
 arr_rel_cols<- list()
 for(i in 1: length(strata_y)){
 setDT(arr_cis[[i]])
-arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_both", "l_ci_both", "u_ci_both")][, strata:=strata_y[i]][, mean_both:= 100*mean_both][, l_ci_both:= 100*l_ci_both] [,u_ci_both:= 100*u_ci_both]
+arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
 }
 
 arr_all <- do.call(rbind.data.frame, arr_rel_cols)
