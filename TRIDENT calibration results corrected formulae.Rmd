@@ -46,75 +46,7 @@ set_flextable_defaults(
   background.color = "#FFFFFF")
 
 
-#function to create cumulative incidence from rates of event and competing event.
-# make_cumulative <- function(rate_main_t1, rate_main_t2,
-#                             rate_comp_t1, rate_comp_t2,
-#                             t1_times, t2_times,
-#                             nrep = length(rate_main_t1)) {
-#   #check inputting correct data
-#   stopifnot(length(rate_main_t1) == nrep, length(rate_main_t2) == nrep,
-#             length(rate_comp_t1) == nrep, length(rate_comp_t2) == nrep)
-#   #endpoint of t1
-#   T1 <- max(t1_times)
-#   
-#   #subfunction to calculate cumulative incidence. As we have two different time periods, need to explicitly define start and end points.
-#   cif <- function(times, lam_j, lam_tot, S0 = 1, F0 = 0, origin = 0) {
-#     t_rel <- rep(times - origin, each = nrep)
-#     lam_j   <- rep(lam_j,   times = length(times))
-#     lam_tot <- rep(lam_tot, times = length(times))
-#     F0 + rep(S0, length(times)) * (lam_j / lam_tot) * (1 - exp(-lam_tot * t_rel))
-#   }
-#   
-#   #total event rates
-#   tot1 <- rate_main_t1 + rate_comp_t1
-#   tot2 <- rate_main_t2 + rate_comp_t2
-# 
-#   # time period 1
-#   main1 <- cif(t1_times, rate_main_t1, tot1)
-#   comp1 <- cif(t1_times, rate_comp_t1, tot1)
-# 
-#   # state at end of time period 1
-#   S_T1    <- exp(-tot1 * T1)
-#   main_T1 <- (rate_main_t1 / tot1) * (1 - S_T1)
-#   comp_T1 <- (rate_comp_t1 / tot1) * (1 - S_T1)
-# 
-#   # time period 2
-#   main2 <- cif(t2_times, rate_main_t2, tot2, S0 = S_T1, F0 = main_T1, origin = T1)
-#   comp2 <- cif(t2_times, rate_comp_t2, tot2, S0 = S_T1, F0 = comp_T1, origin = T1)
-#   
-#   # return overall
-#   data.frame(
-#     time      = rep(c(t1_times, t2_times), each = nrep),
-#     rep       = rep(seq_len(nrep), times = length(t1_times) + length(t2_times)),
-#     cif_main  = c(main1, main2),
-#     cif_comp  = c(comp1, comp2),
-#     cif_any   = c(main1, main2) + c(comp1, comp2)
-#   )
-# }
-
-
-#Function to generate mean and ci of each day.
-get_cis <- function(x, times){
-  df<- setDT(as.data.frame(x))
-  df_new <- data.frame(matrix(nrow=length(times), ncol=9))
-  df[, index:=rep(times, each=nrep)]
-  
-  #Group by index then work out quantiles. Use data.table
-
-  df_sum <- df[,.(mean_main=mean(cif_main,na.rm=T),
-                  l_ci_main=quantile(cif_main, probs=0.025, na.rm=T),
-                  u_ci_main=quantile(cif_main, probs=0.975,na.rm=T),
-                  mean_comp=mean(cif_comp,na.rm=T), 
-                  l_ci_comp=quantile(cif_comp, probs=0.025,na.rm=T),
-                  u_ci_comp=quantile(cif_comp, probs=0.975,na.rm=T), 
-                  mean_str=mean(net_main,na.rm=T), 
-                  l_ci_str=quantile(net_main, probs=0.025,na.rm=T), 
-                  u_ci_str=quantile(net_main, probs=0.975,na.rm=T)), by=index]
-  return(df_sum)
-}
-
-
-
+#Function to create tables of cumulative incidence for stroke in the prescence of competing risks, competing risks alone, stroke alone, and both combined.
 make_cumulative <- function(rate_main_t1, rate_main_t2,
                             rate_comp_t1, rate_comp_t2,
                             t1_times, t2_times,
@@ -172,18 +104,32 @@ make_cumulative <- function(rate_main_t1, rate_main_t2,
 }
 
 
+#For competing risks analysis, function to generate mean and ci of cumulative incidence each day.
+get_cis <- function(x, times){
+  df<- setDT(as.data.frame(x))
+  df_new <- data.frame(matrix(nrow=length(times), ncol=9))
+  df[, index:=rep(times, each=nrep)]
+  
+  #Group by index then work out quantiles. Use data.table
 
-
-
-
+  df_sum <- df[,.(mean_main=mean(cif_main,na.rm=T),
+                  l_ci_main=quantile(cif_main, probs=0.025, na.rm=T),
+                  u_ci_main=quantile(cif_main, probs=0.975,na.rm=T),
+                  mean_comp=mean(cif_comp,na.rm=T), 
+                  l_ci_comp=quantile(cif_comp, probs=0.025,na.rm=T),
+                  u_ci_comp=quantile(cif_comp, probs=0.975,na.rm=T), 
+                  mean_str=mean(net_main,na.rm=T), 
+                  l_ci_str=quantile(net_main, probs=0.025,na.rm=T), 
+                  u_ci_str=quantile(net_main, probs=0.975,na.rm=T)), by=index]
+  return(df_sum)
+}
 
 #arr overall from the list of arr calculated with results of make_cumulative
-
 overall_arr <- function(arr_by_stratum){
   #df with n_strata cols and length of the number of arr samples generated
   cif_long <- as.data.frame(matrix(ncol=length(strata_y), nrow=length(arr_by_stratum[[1]]$cif_any)))
   
-  for(i in 1:length(strata_y)) cif_long[,i]<- arr_by_stratum[[i]]$cif_any
+  for(i in 1:length(strata_y)) cif_long[,i]<- arr_by_stratum[[i]]$cif_main
   colnames(cif_long)<- strata_y
   
   #matrix of ns in latch, one column per stratum
@@ -205,8 +151,42 @@ overall_arr <- function(arr_by_stratum){
   
 }
 
-
 #plotting functions
+
+#format arr dataframe for each stratum for plotting, input is result of get_cis for arr.
+format_cis<- function(x){
+    arr_rel_cols<- list()
+    for(i in 1: length(strata_y)){
+        setDT(x[[i]])
+        arr_rel_cols[[i]]<- x[[i]][,c("index", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
+        setnames( arr_rel_cols[[i]], "index", "time")
+        }
+        arr_all <- do.call(rbind.data.frame, arr_rel_cols)
+        
+        #add in strata labels. Be explicit about levels.
+        arr_all<- arr_all[, strata:= factor(strata, labels=strata_y, levels=strata_y)]
+        return(arr_all)
+}
+
+#plot the cif for each stratum for a specified event (recurrent stroke, competing risk, stroke in the prescence of competing risk)
+plot_cif <- function(plot_type){
+  mean_col<- paste("mean_", plot_type, sep="")
+  l_ci_col<- paste("l_ci_", plot_type, sep="")  
+  u_ci_col<- paste("u_ci_", plot_type, sep="")  
+        p1<- list()
+        arms_x1<- list()
+        for(i in 1:length(strata_y)){
+          
+          arms_x1[[i]] <- rbind(cbind(c(t1_times, t2_times), rep("Placebo", length(c(t1_times, t2_times))),  pl_2_cis[[i]][, ..mean_col], pl_2_cis[[i]][, ..l_ci_col], pl_2_cis[[i]][, ..u_ci_col]),cbind(c(t1_times, t2_times), rep("Treatment", length(c(t1_times, t2_times))),  tx_2_cis[[i]][, ..mean_col], tx_2_cis[[i]][, ..l_ci_col], tx_2_cis[[i]][, ..u_ci_col]))
+          colnames(arms_x1[[i]])<- c("obs.times", "arm", "n1_cum_per", "l_ci", "u_ci")  
+            ## Create plots
+            setDT(arms_x1[[i]])
+        p1[[i]] <- plot_strata_rates(arms_x1[[i]])
+        }
+      
+      (p1[[1]]|p1[[2]]|p1[[3]]|p1[[4]])/(p1[[5]]|p1[[6]]|p1[[7]]|p1[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke for each stratum")
+}
+
 #this plots the cif for each stratum for a specified outcome
 plot_strata_rates <- function(z) {
  
@@ -227,7 +207,6 @@ plot_strata_rates <- function(z) {
 }
 
 #this function plots arrs for each stratum, and overall, with the confidence intervall for the overall estimate
-
 plot_arr_one <- function (arr_per_strata, arr_combined){
   z<- arr_per_strata
   q<- arr_combined
@@ -249,19 +228,16 @@ plot_arr_one <- function (arr_per_strata, arr_combined){
     
 }
 
-
 #this function plots arrs and confidence intervals for each stratum separately
-
 plot_strata<- function(z){
-  
-  
+  z[,u_ci_main:= fifelse(u_ci_main>=30, 29.9999, u_ci_main)]
   plot_str<- ggplot(data=z)+
   geom_smooth( aes(x =time, y = mean_main,color=strata), linewidth=0.5, linetype="dashed", se=FALSE)+
   geom_ribbon( aes(ymin = l_ci_main, ymax = u_ci_main, x=time,fill=strata),alpha=0.1)+ 
   facet_wrap(facets="strata", ncol=4, nrow=2)+
   scale_x_continuous("Time (years)", breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
                labels = c(0,1,2,3,4,5,6), limits=c(0,2300)) +
-  scale_y_continuous ("Absolute risk reduction (%)", limits=c(-60,60)) +
+  scale_y_continuous ("Absolute risk reduction (%)", limits=c(-30,30)) +
   scale_color_discrete(palette=c("#E41A1C",  "#4DAF4A" ,"#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF", "#999999"))+
   scale_fill_discrete(palette=c("#E41A1C",  "#4DAF4A" ,"#984EA3", "#FF7F00", "#FFFF33", "#A65628", "#F781BF", "#999999"), guide="none")+
   theme_bw()+
@@ -271,6 +247,38 @@ plot_strata<- function(z){
   labs(color="Stratum")
 return(plot_str)  
 }
+
+### table function
+#create dataframes and tables of arr and event rates in each arm, for each stratum
+#input is a list of dfs from get_cis
+arr_table<- function(arr_dfs){
+      for(i in 1:length(strata_y)){
+        setDT(arr_dfs[[i]])
+        arr_dfs[[i]][, time:= all_times]
+        arr_cis_select<- arr_dfs[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
+        arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
+        colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
+        
+        arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
+                       tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
+        
+        setDT(arms_x3)
+        arms3_select <- arms_x3[obs.times %in% times_for_tables]
+        abs_rates <- dcast(arms3_select, obs.times ~ arm, value.var="n1_cum_per")
+        abs_rates[,pl:= round(100*pl,1)][, tx:= round(100*tx,1)]
+        colnames(abs_rates) <- c("Time (days)", "Events in untreated (%)", "Events in treated (%)")
+        
+        arr_and_individ <- merge(abs_rates, arr_cis_select, by="Time (days)")
+        ft<- flextable(arr_and_individ)
+        ft<- width(ft,width=dim_pretty(ft)$widths)
+        
+        cat(paste0('##### ', strata_y[i], '\n\n'))
+        
+        flextable_to_rmd(ft)
+        
+        cat("\n\n")
+      }
+}
 ```
 
 ## Introduction
@@ -278,6 +286,13 @@ return(plot_str)
 ### Purpose and scope of this document
 
 This is a brief report of the results of calibration of the TRIDENT trial to a population-based inception cohort. 
+
+Intracerebral haemorrhage causes around a third of strokes worldwide but half the death and disability after stroke.[@Feigin2024] Those with ICH have an estimated 2% annual risk of recurrent ICH and 2% annual risk of ischaemic stroke.[@Putri2026] A single-pill combination of three blood pressure lowering medicines at half standard dose (telmisartan 20 mg, amlodipine 2.5 mg, and indapamide 1.25 mg) in addition to standard care could reduce the risk of  recurrent stroke after ICH. TRIDENT was an international, double-blind, placebo-controlled, randomised trial in adults with ICH and mild-moderate hypertension (systolic BP: 130–160 mmHg). The primary outcome was any stroke; secondary outcomes include recurrent ICH, cardiovascular events, and safety.[@Chalmers2026]
+
+However, TRIDENT, as with any other trial, might be subject to selection bias, leading to low representativeness of the general population (i.e., lack of external validity).[@Westreich2019; @Bareinboim2016;@Rothwell2005] In particular, women, older people, and those with frailty and multimorbidity, are likely underrepresented in this trial.[@Sheppard2020; @Sardar2014; @Carcel2021] Furthermore, the trial was conducted in countries with different demography to the UK.The mean age of people with incident ICH in two pooled cohorts from Oxfordshire, England and Lothian, Scotland was 74.7 years, with 53% of the cohort being female.@Li2021 TRIDENT only includes those who survived long enough to be enrolled in the trial; nevertheless, the mean age was 58 years in both treatment and placebo arm, and women comprised 33% and 34% of each arm.
+
+In recent years statistical trial calibration (or transportation), has been developed to deal with this issue.[@Cole2010;@Manke-Reimers2025] Calibration refers to the methods used to extend the results of a clinical trial to a different population than the one originally studied. Rather than using observational studies to assess the same clinical question, calibration keeps the randomisation intact and therefore does not introduce confounding bias. This process provides a quantitative estimate of the external validity of trial findings.
+
 The aim of this study is to calibrate the effect of a low-dose triple pill antihypertensive medication in people with ICH from the TRIDENT trial to a population-based cohort in Lothian, Scotland.
 
 The outcomes are:
@@ -286,25 +301,86 @@ The outcomes are:
 * A measure of absolute effect, the number needed to treat, calibrated to the Lothian population.
 * A measure of absolute effect, the absolute risk reduction in the presence of competing risk of death, calibrated to the Lothian population.
 
+
 ## Methods
 
-### Time period definitions
+### Study design
+
+This study will use stratified data from the TRIDENT trial (the trial population) and data from the LATCH study (the target population), a prospective, population-based inception cohort study of people with ICH in NHS Lothian. 
+
+The TRIDENT trial result showed no difference in the primary outcome (recurrent stroke) until approximately 18 months, from which point the cumulative incidence function for the primary outcome appeared to diverge between control and treatment arms. We will therefore calibrate at two time points, 18 months ($t_1$) and end of follow up (approx 6 years, $t_2$). 
+
+There are various methods to calibrate trials. Regression-based approaches and inverse probability weighting require individual patient data.[@Wei2023] Alternatively, one can stratify a trial and target population by key factors, and extract hazard ratios from the trial for each stratum, obviating the need for individual participant data access. We propose to use this method to calibrate TRIDENT to the LATCH population. 
+
+We will calibrate based on age and sex, two factors by which the TRIDENT population differs to the UK population with ICH. Age is strongly related to other characteristics such as multimorbidity and frailty which are commonly under-represented in clinical trials, but were not directly measured in TRIDENT.@Barnett2012
+
+In summary, the method is:
+
+* Inspect the distribution of ages in TRIDENT and LATCH to choose stratification ages with sufficient overlap between LATCH and TRIDENT.
+* Split TRIDENT into strata of age and sex (eg <65 years female, <65 years male, over 65 years female,  over 65 years male)
+* Obtain hazard ratios and their 95% confidence intervals for TRIDENT for each stratum at 18 months and from 18 months to end of trial (assumed to be 6 years for this document). 
+* Split LATCH into the same age- and sex-based strata. For each strata, fit a survival model to obtain rates and confidence intervals of the primary outcome at $t_1$ and $t_2$.
+* Use these rates, and the hazard ratios from TRIDENT, to model absolute rates in untreated and treated in each stratum.
+* The relative risk for each stratum is then (risk untreated/risk treated). We combine relative risks as a weighted mean, with the weights the number of people in each stratum in LATCH.
+
+![Figure 1: Flowchart schematic of trial calibration method using two strata.](/Users/alicehosking/Documents/REA3 clinical fellow job/Treatment effect in trials/calibration-of-trials/Trial calibration flow chart.png){#id .class width=90%}
+
+
+### Populations
+
+#### Trial population
+
+The trial population is the 1670 people in the TRIDENT trial, an international multicentre double-blind placebo-controlled trial. The average time to randomisation after ICH onset was 54 days. The primary outcome was time to first recurrent stroke.
+
+TRIDENT Inclusion Criteria
+
+* Adults (≥18 years) with a history of primary ICH that was confirmed by imaging.
+* Clinically stable, as judged by investigator.
+* An average of two resting systolic blood pressure (SBP) levels measured 5 minutes apart in the range 130-160 mmHg recorded in a seated position. Patients with higher SBP could still be included if it was considered by the site investigator that their management would be consistent with local standards of clinical practice.
+* Geographical proximity to the recruiting hospital and/or follow-up medical clinic site to allow ready access for in-person assessments during follow-up.
+* No clear contraindication or indication to any of the individual components of the Investigational Medical Product (IMP).
+* Provision of written informed consent
+
+TRIDENT Exclusion Criteria
+
+* Taking an angiotensin converting enzyme inhibitor (ACE-I) that could not be switched to any of the following alternatives: an angiotensin receptor blocker (ARB) (e.g. telmisartan 20 or 40 mg), a calcium channel blocker (CCB) (e.g. amlodipine 2.5 or 5 mg), or a thiazide (TZ)-like diuretic (e.g. indapamide 1.25 mg); an equivalent class (ARB, CCB or TZ); or a beta-blocker (BB).
+* Contraindication to any component of the IMP in the context of currently prescribed BP lowering treatment.
+* Unable to complete the study procedures and/or follow-up.
+
+#### Target population
+
+We aim to calibrate to a target population that reflects who might be prescribed the TRIDENT single pill, if it were recommended in clinical treatment guidelines. 
+
+The Lothian Audit of Intracerebral Haemorrhage (LATCH) was a population-based cohort study that ran between 1st June 2010 and 31st May 2013, and 1st November 2018 and 31st October 2021, with the aim of near-complete ascertainment of ICH in the Lothian Health board region of Scotland in residents aged ≥16 years. Approval for LATCH was granted by the Caldicott guardian of NHS Lothian. The LATCH audit has been described previously.[@Samarasekera2015] Prospective sources included a trust-wide network of physicians, neurologists, neurosurgeons, radiologists, pathologists, specialist nurses and audit personnel; and daily neuroradiology meetings and review of all computed tomographic (CT) head scans. Retrospective sources were electronic patient notes, International Classification of Diseases 10th Revision (ICD-10) coded hospital discharge records, the Scottish Stroke Care Audit,[@Turner2015] and death records at the Office of the Procurator Fiscal.  
+
+The LATCH cohort includes 1077 people with ICH of any cause; 917 had ICH presumed due to microvascular cause.  We aim to identify those in LATCH who might be prescribed the TRIDENT single pill, if it were recommended in clinical treatment guidelines, based on the TRIDENT inclusion criteria and prescribing practice:
+
+*	Antihypertensive treatment is intended for secondary prevention in people who survive the initial ICH. In the LATCH cohort, a 40 percent of people die within 30 days of ICH; beyond 30 days, the death rate reduces, and we pragmatically assume those alive at 30 days after ICH are clinically stable; there are 525 people alive at 30 days. 
+*	We did not have measurement of post-ICH blood pressure for all of LATCH. Almost everyone with intracerebral haemorrhage is hypertensive; we expect very few to have blood pressure . If the triple pill used in TRIDENT were used in clinical practice, there would likely be no upper restriction on pre-treatment blood pressure; therefore we do not limit by blood pressure.
+*	The TRIDENT pill would only be used on those able to get out of bed; therefore, we will limit inclusion to those with pre-morbid modified Rankin Scale (mRS) of 4 or less. All 525 who survived 30 days had a pre-morbid mRS of 4 or less.
+
+
+### Statistical analysis
+#### Time period definitions
 
 We calibrate at two time points, 18 months ($T_1$) and end of follow up (approx 6 years, $T_2$). The time period from start of follow-up to $T_1$ is $\tau_1$. The time period from $T_1$ to $T_2$ is $\tau_2$.
 
-### Strata for analysis
+#### Strata for analysis
+
+We split the trial and LATCH population into age-sex strata, to enable us to obtain estimates of the effect in each stratum. This process requires sufficient numbers in each stratum in both the trial and the LATCH population.
 
 Following inspection of the overlap between LATCH and TRIDENT, the split is as follows:
-TRIDENT is split into four strata: Male <65 years, Female <65 years, Male 65 years and over, Female 65 years and over.
-LATCH is split into eight strata: Male <65 years, Female <65 years, Male 65-75 years, Female 65-75 years,Male 75-85 years, Female  75-85 years,Male 85 years and over, Female 85 years and over.
 
-### Data preparation
+* TRIDENT is split into four strata: Male <65 years, Female <65 years, Male 65 years and over, Female 65 years and over.
+* LATCH is split into eight strata: Male <65 years, Female <65 years, Male 65-75 years, Female 65-75 years,Male 75-85 years, Female  75-85 years,Male 85 years and over, Female 85 years and over.
+
+#### Data preparation
 
 First we filter LATCH to only those who survived 30 days, format dates correctly, set censoring dates, and split into strata (under 65 and 65 and over, male and female). For this study, we censor LATCH follow up at the maximum TRIDENT follow-up time of six years.
 
-### Event rates in LATCH
+#### Event rates in LATCH
 
-Assuming exponential event rate across $\tau_1$ and $\tau_2$, we can calculate the event rate, the standard error, and simulate a normally distributed sample.@Greenland2004 Throughout, we simulate with 1000 samples. We plot the sample and show the event rates for each stratum in a table.
+Assuming exponential event rate across $\tau_1$ and $\tau_2$ (see Appendix for a demostration that the exponential model is an appropriate assumption), we can calculate the event rate, the standard error, and simulate a normally distributed sample.@Greenland2004 Throughout, we simulate with 1000 samples. We plot the sample and show the event rates for each stratum in a table.
 
 The event rate is defined as:
 
@@ -319,7 +395,7 @@ $$ SE(ln(\lambda_u))= \frac{1}{\sqrt{m_s}}$$
 
 We then simulate a normally distributed sample for the event rates.
 
-### Calibrated RR and CIs for each stratum
+#### Calibrated RR and CIs for each stratum
 
 For each age/sex stratum and for each time period, we combine the rate in the untreated and the hazard ratio from the trial to obtain a risk ratio.
 
@@ -345,15 +421,15 @@ $$ RR_S= \frac{R_{treated}}{R_{untreated}}$$
   
 We simulate 1000 samples for each hazard ratio and event rate, to generate 1000 risk ratios.
 
-### Pooled risk ratio
+#### Pooled risk ratio
 
 The final step is to pool the risk ratio for each stratum. We take a weighted mean, where the risk ratio for each stratum is weighted by the number of people in each stratum. 
 
 $$RR_{overall}= \frac{\sum_{s} RR_s n_s}{\sum_{s}n_s} $$
   
-  We do this for all samples, then generate a mean and confidence intervals for the calibrated relative risk.
+We do this for all samples, then generate a mean and confidence intervals for the calibrated relative risk.
 
-### Number needed to treat
+#### Number needed to treat
 
 We can use the new, calibrated risk ratio to estimate the number needed to treat (NNT) in the LATCH cohort from the absolute risk ratio (ARR). We use 1000 samples of the risk ratio, and generate confidence intervals.
 
@@ -361,16 +437,16 @@ $$ARR = 1/(\lambda_u - \lambda_u \times RR_{overall})$$
   
   $$ \text{NNT} = 1/\text{ARR} $$
 
-### Absolute risk in the presence of competing risks
+#### Absolute risk in the presence of competing risks
 
-People with intracerebral haemorrhage have a high mortality, and this might have a important effect on the absolute efficacy of treatment for particular groups. We now take into account competing risk of death from a non-stroke cause.
+People with intracerebral haemorrhage have a high mortality, and this might have a important effect on the absolute efficacy of treatment for particular groups. We can take into account competing risk of death from a non-stroke cause.
 
-Assuming exponential event rate for $\tau_1$ and $\tau_2$, we calculate the event rate, the standard error, and simulate a normally distributed sample. 
+Assuming an exponential event rate for competing risks over $\tau_1$ and $\tau_2$ (see Appendix), we calculate the event rate, the standard error, and simulate a normally distributed sample. 
 
-The competing risk of death might not be independent of treatment with the study drug, since we would expect antihypertensives to reduce death from other cardiovascular causes. We therefore perform two analysis; first, with no effect on competing risk of the study drug; and second, we include a hazard ratio for the competing risk between the placebo arm and treatment arm, for $\text{t}_1$ and $\text{t}_2$ and for individual strata.
+The competing risk of death might not be independent of treatment with the study drug, since we would expect antihypertensives to reduce death from other cardiovascular causes. We therefore perform two analysis; first, with no effect on competing risk of the study drug; and second, we include a hazard ratio for the competing risk between the placebo arm and treatment arm, for $\tau_1$ and $\tau_2$ and for individual strata.
 
 
-### Calculate event rate accounting for competing risk
+#### Calculate event rate accounting for competing risk
 
 In the presence of competing events j, the cumulative incidence function for event i at time t is
 
@@ -395,11 +471,18 @@ $$CIF(T_1)_{i} = \frac{\lambda_{i1}}{\lambda_{i1}+\lambda_{j1}}(1-S(T_1))$$
 The cumulative incidence of event $i$ accounting for competing risks for times beyond $T_1$ is:
 
 $$CIF(t)_{i} = CIF(T_1)_{i} + CIF_i(t-T_1)\times S(T_1)$$
+### Assumptions and limitations
 
-We assume that:
+
+Key assumptions in the analysis incude:
 
 * Both the risk of recurrent stroke and the competing risk of death are adequately modelled as exponential distributions.
-* People in LATCH are commenced on the study drug at 30 days post-stroke.
+* People in LATCH would be commenced on the study drug at 30 days post-stroke.
+* The hazard ratios for each stratum reflect real variation in hazard by age and sex, rather than random variation around the mean.
+* The trial and target populations are partially overlapping, as the Royal Infirmary of Edinburgh recruited 17 people with ICH for TRIDENT. Therefore approximately 9 people in the target population (1.5%) are on treatment. We cannot identify those treated, but assume this will make a negligible difference to the untreated rate.
+* There were limitations to the maximum doses of additional blood pressure treatment for those in both treatment and placebo arms of TRIDENT. People in LATCH may have been prescribed doses in excess of this, but we do not have data on discharge medications for the whole LATCH population, so cannot exclude these people.
+
+
 
 ## Results
 
@@ -537,7 +620,7 @@ ft<- width(ft,width=dim_pretty(ft)$widths)
 flextable_to_rmd(ft)
 
 cat("\n\n")
-
+1
 ```
 
 #### Event rates in LATCH over whole study time
@@ -819,7 +902,7 @@ ggsave("Plots/Simulated risk ratios, t1.jpg", device=ragg::agg_jpeg, dpi=1600, h
 ```
 
 
-#### Risk ratios for strata 1-8, $t_2$
+#### Risk ratios for strata 1-8, $T_2$
 
 ```{r risk plot t2,fig.width=8,fig.height=4}
 ggplot(data=risk_ratio_for_plot_t2)+
@@ -901,7 +984,6 @@ ggsave("Plots/whole trial risk ratio t2.jpg", device=ragg::agg_jpeg, dpi=1600, h
 ### Competing event analysis: assuming no difference in non-stroke death between treatment and placebo arm
 
 ```{r loop through strata for arr comp 1, results='asis'}
-
 #We want arr for each stratum. The lambdas are in a single vector, length of the number of strata time the number of reps.
 
 t1_times <- seq(0, 548, 1)
@@ -916,6 +998,7 @@ tx_2_cis <- list()
 arr_2 <- list()
 rr_2 <- list()
 or_2<- list()
+arr_cis<- list()
 
 for(i in 1:length(strata_y)){
 # Placebo arm
@@ -942,6 +1025,8 @@ arr_2[[i]] = pl_2[[i]] - tx_2[[i]]
 rr_2[[i]] = tx_2[[i]]/pl_2[[i]]
 or_2[[i]] = (tx_2[[i]]/(1-tx_2[[i]])) / (pl_2[[i]]/(1-pl_2[[i]]))
 
+#calculate confidence interval for arr
+arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
 }
 
 ```
@@ -950,63 +1035,18 @@ or_2[[i]] = (tx_2[[i]]/(1-tx_2[[i]])) / (pl_2[[i]]/(1-pl_2[[i]]))
 
 These plots show the cumulative incidence of a) recurrent stroke, b) death due to none-stroke cause and c) recurrent stroke, accounting for competing risk of death.
 
-##### Recurrent stroke outcome 
-
 ```{r plots of outcomes comp 1, fig.width=12, fig.height=6, results='asis'}
+cat("\n \n") 
+cat("##### Recurrent stroke outcome \n \n" )
+plot_cif("str")
 
-plots_rec_str<- list()
-arms_x1<- list()
-for(i in 1:length(strata_y)){
-  
-arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_str, l_ci = pl_2_cis[[i]]$l_ci_str, u_ci=pl_2_cis[[i]]$u_ci_str),
-                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_str, l_ci = tx_2_cis[[i]]$l_ci_str, u_ci=tx_2_cis[[i]]$u_ci_str))
-  
-  ## Create plots
-  setDT(arms_x1[[i]])
-  plots_rec_str[[i]] <- plot_strata_rates(arms_x1[[i]])
+cat("\n \n") 
+cat("##### Competing risk outcome \n \n" )
+plot_cif("comp")
 
-}
-
-(plots_rec_str[[1]]|plots_rec_str[[2]]|plots_rec_str[[3]]|plots_rec_str[[4]])/(plots_rec_str[[5]]|plots_rec_str[[6]]|plots_rec_str[[7]]|plots_rec_str[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke for each stratum")
-
-```
-
-##### Competing risk outcome 
-
-```{r competing outcome plots comp 1,fig.width=12, fig.height=6, results='hide'}
-plots_comp <- list()
-arms_x2<- list()
-for(i in 1:length(strata_y)){
-  
-  arms_x2[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_comp, l_ci = pl_2_cis[[i]]$l_ci_comp, u_ci=pl_2_cis[[i]]$u_ci_comp),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_comp, l_ci = tx_2_cis[[i]]$l_ci_comp, u_ci=tx_2_cis[[i]]$u_ci_comp))
-  ## set upper limit on upper ci of 1 so it plots properly
-  
-  arms_x2[[i]]<- arms_x2[[i]]%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
-  ## Create plots
-  plots_comp[[i]] <- plot_strata_rates(arms_x2[[i]])
-}
-
-(plots_comp[[1]]|plots_comp[[2]]|plots_comp[[3]]|plots_comp[[4]])/(plots_comp[[5]]|plots_comp[[6]]|plots_comp[[7]]|plots_comp[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of competing risk for each stratum")
-
-```
-
-##### Recurrent stroke, accounting for competing risk of non-stroke death 
-
-```{r both outcome plots comp 1,fig.width=12, fig.height=6,  results='hide'}
-
-plot_main<- list()
-for(i in 1:length(strata_y)){
-  
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
-  ## set upper limit on upper ci of 1 so it plots properly
-  arms_x3<- arms_x3%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
-  ## Create plots
-  plot_main[[i]] <- plot_strata_rates(arms_x3)
-}
-
-(plot_main[[1]]|plot_main[[2]]|plot_main[[3]]|plot_main[[4]])/(plot_main[[5]]|plot_main[[6]]|plot_main[[7]]|plot_main[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
+cat("\n \n") 
+cat("##### Recurrent stroke accounting for competing risk of death \n \n" )
+plot_cif("main")
 
 ```
 
@@ -1016,41 +1056,14 @@ These plots and tables show the absolute risk reduction for each stratum and ove
 
 ```{r format ARR comp 1, results='asis'}
 #create dataframes and tables of arr and event rates in each arm, for each stratum
-arr_cis<- list() 
-for(i in 1:length(strata_y)){
-  
-  arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
-  setDT(arr_cis[[i]])
-  arr_cis[[i]][, time:= all_times]
-  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
-  arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
-  colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
-  
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
-  
-  setDT(arms_x3)
-  arms3_select <- arms_x3[obs.times %in% times_for_tables]
-  abs_rates <- dcast(arms3_select, obs.times ~ arm, value.var="n1_cum_per")
-  abs_rates[,pl:= round(100*pl,1)][, tx:= round(100*tx,1)]
-  colnames(abs_rates) <- c("Time (days)", "Events in untreated (%)", "Events in treated (%)")
-  
-  arr_and_individ <- merge(abs_rates, arr_cis_select, by="Time (days)")
-  ft<- flextable(arr_and_individ)
-  ft<- width(ft,width=dim_pretty(ft)$widths)
-  
-  cat(paste0('##### ', strata_y[i], '\n\n'))
-  
-  flextable_to_rmd(ft)
-  
-  cat("\n\n")
-}
+
+arr_table(arr_cis)
+
 ```
 
 ##### Overall
 
 ```{r arr in one table comp 1, results='asis'}
-
 #use predefined function
 summary_1<- overall_arr(arr_2)
 
@@ -1062,32 +1075,17 @@ ft_combined<- flextable(round(arr_selection,1))
 ft_combined<- width(ft_combined,width=dim_pretty(ft_combined)$widths)
 ft_combined
 
-#format dataframe for each stratum for plotting
-arr_rel_cols<- list()
-for(i in 1: length(strata_y)){
-setDT(arr_cis[[i]])
-arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
-}
-
-arr_all <- do.call(rbind.data.frame, arr_rel_cols)
-
-#add in strata labels. Be explicit about levels.
-arr_all<- arr_all[, strata:= factor(strata, labels=strata_y,levels= c( "Male <65 years","Female <65 years","Male 65-75 years","Female 65-75 years","Male 75-85 years","Female  75-85 years","Male 85 years and over","Female 85 years and over"))]
-
+arr_all<- format_cis(arr_cis)
 ```
 
 #### Plots {.tabset}
 
-
-
 ##### Plot of ARR for each strata
 
 ```{r plot overall comp 1, results='asis', fig.height=4, fig.width=9}
-
 p_1<-plot_arr_one(arr_all, summary_1)
 p_1
 ggsave("ARR plots with varying competing risks/Competing risk ratio 1, combined.jpg", device=ragg::agg_jpeg, dpi=1600, height=4, width=9)
-
 ```
 
 ##### Plot of ARR for each stratum separately
@@ -1097,13 +1095,9 @@ Absolute risk reduction for the whole LATCH population and each age/sex stratum,
 
 plot_rr1<- plot_strata(arr_all)
 plot_rr1
-
 ggsave("ARR plots with varying competing risks/Competing risk ratio 1, separate.jpg", device=ragg::agg_jpeg, dpi=1600, height=4, width=12)
 
 ```
-
-
-
 
 ### Competing event analysis: assuming difference in non-stroke death between treatment and placebo arm using hazard ratios from TRIDENT data.
 
@@ -1230,6 +1224,7 @@ tx_2_cis <- list()
 arr_2 <- list()
 rr_2 <- list()
 or_2<- list()
+arr_cis<- list()
 
 for(i in 1:length(strata_y)){
   # Placebo arm
@@ -1255,6 +1250,8 @@ tx_2_cis[[i]]<- get_cis(tx_2[[i]],c(t1_times, t2_times))
 arr_2[[i]] = pl_2[[i]] - tx_2[[i]]
 rr_2[[i]] = tx_2[[i]]/pl_2[[i]]
 or_2[[i]] = (tx_2[[i]]/(1-tx_2[[i]])) / (pl_2[[i]]/(1-pl_2[[i]]))
+#calculate confidence interval for arr
+arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
 }
 
 ```
@@ -1263,99 +1260,18 @@ or_2[[i]] = (tx_2[[i]]/(1-tx_2[[i]])) / (pl_2[[i]]/(1-pl_2[[i]]))
 
 These plots show the cumulative incidence of a) recurrent stroke, b) death due to none-stroke cause and c) recurrent stroke, accounting for competing risk of death.
 
-##### Recurrent stroke outcome 
-
 ```{r plots of outcomes, fig.width=12, fig.height=6, results='asis'}
-plots_rec_str<- list()
-arms_x1<- list()
-for(i in 1:length(strata_y)){
-  
-  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_str, l_ci = pl_2_cis[[i]]$l_ci_str, u_ci=pl_2_cis[[i]]$u_ci_str),
-                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_str, l_ci = tx_2_cis[[i]]$l_ci_str, u_ci=tx_2_cis[[i]]$u_ci_str))
-  
-  ## Create plots
-  setDT(arms_x1[[i]])
-  plots_rec_str[[i]] <- plot_strata_rates(arms_x1[[i]])
-}
-
-(plots_rec_str[[1]]|plots_rec_str[[2]]|plots_rec_str[[3]]|plots_rec_str[[4]])/(plots_rec_str[[5]]|plots_rec_str[[6]]|plots_rec_str[[7]]|plots_rec_str[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke for each stratum")
-
-# idx <- function(i) ((i - 1) * nrep + 1):(i * nrep)
-# i <- 1
-# summary(exp(log_lambda_u_comp[[2]][idx(i)]))     # placebo death rate
-# summary(exp(log_lambda_t_comp_t1[[2]][idx(i)]))  # should be LOWER if drug reduces death
-# summary(exp(log_lambda_t_comp_t2[[2]][idx(i)]))
-# 
-# 
-# comp_u  <- exp(log_lambda_u_comp[[2]])
-# comp_t1 <- exp(log_lambda_t_comp_t1[[2]])
-# comp_t2 <- exp(log_lambda_t_comp_t2[[2]])
-# r <- idx(1)
-# 
-# pl  <- make_cumulative(lambda_u_sim[r], lambda_u_sim[r], comp_u[r], comp_u[r],
-#                        t1_times = t1_times, t2_times = t2_times)
-# tx  <- make_cumulative(lambda_t1_sim[r], lambda_t2_sim[r], comp_t1[r], comp_t2[r],
-#                        t1_times = t1_times, t2_times = t2_times)
-# tx0 <- make_cumulative(lambda_t1_sim[r], lambda_t2_sim[r], comp_u[r], comp_u[r],
-#                        t1_times = t1_times, t2_times = t2_times)   # drug has no death effect
-# 
-# chk <- data.frame(
-#   time          = pl$time,
-#   arr_net       = pl$net_main - tx$net_main,   # ignores death
-#   arr_cr_nodeff = pl$cif_main - tx0$cif_main,  # death accounted for, no drug effect on death
-#   arr_cr        = pl$cif_main - tx$cif_main    # death accounted for, with drug effect on death
-# )
-# aggregate(. ~ time, data = chk, FUN = median)
-
-r <- idx(2)
-summary(lambda_t1_sim[r] / lambda_u_sim[r])  # implied HR, period 1
-summary(lambda_t2_sim[r] / lambda_u_sim[r])  # implied HR, period 2
-mean(lambda_t1_sim[r] < lambda_u_sim[r])  
-
+cat("\n \n") 
+cat("##### Recurrent stroke outcome \n \n" )
+plot_cif("str")
+cat("\n \n") 
+cat("##### Competing risk outcome \n \n" )
+plot_cif("comp")
+cat("\n \n") 
+cat("##### Recurrent stroke accounting for competing risk of death \n \n" )
+plot_cif("main")
 ```
 
-##### Competing outcome (none-stroke death) 
-
-```{r competing outcome plots,fig.width=12, fig.height=6, results='asis'}
-plots_comp = list()
-for(i in 1:length(strata_y)){
-  
-  arms_x2 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_comp, l_ci = pl_2_cis[[i]]$l_ci_comp, u_ci=pl_2_cis[[i]]$u_ci_comp),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_comp, l_ci = tx_2_cis[[i]]$l_ci_comp, u_ci=tx_2_cis[[i]]$u_ci_comp))
-  ## set upper limit on upper ci of 1 so it plots properly
-  
-  arms_x2<- arms_x2%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
-  ## Create plots
-  plots_comp[[i]] <- plot_strata_rates(arms_x2)
-
-}
-
-(plots_comp[[1]]|plots_comp[[2]]|plots_comp[[3]]|plots_comp[[4]])/(plots_comp[[5]]|plots_comp[[6]]|plots_comp[[7]]|plots_comp[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of competing risk for each stratum")
-
-```
-
-##### Recurrent stroke, accounting for competing risk of none-stroke death 
-
-```{r both outcome plots,fig.width=12, fig.height=6,  results='asis'}
-
-plot_main= list()
-for(i in 1:length(strata_y)){
-  
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
-  
-  
-  ## set upper limit on upper ci of 1 so it plots properly
-  
-  arms_x3<- arms_x3%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
-  ## Create plots
-  plot_main[[i]] <- plot_strata_rates(arms_x3)
-
-}
-
-(plot_main[[1]]|plot_main[[2]]|plot_main[[3]]|plot_main[[4]])/(plot_main[[5]]|plot_main[[6]]|plot_main[[7]]|plot_main[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
-
-```
 
 #### Absolute risk reduction {.tabset}
 
@@ -1363,37 +1279,7 @@ These plots and tables show the absolute risk reduction for each stratum and ove
 
 ```{r format ARR, results='asis'}
 #create dataframes and tables of arr and event rates in each arm, for each stratum
-arr_cis<- list() 
-
-for(i in 1:length(strata_y)){
-  
-  arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
-  setDT(arr_cis[[i]])
-  arr_cis[[i]][, time:= all_times]
-  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
-  arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
-  
-  colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
-  
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
-  
-  setDT(arms_x3)
-  arms3_select <- arms_x3[obs.times %in% times_for_tables]
-  abs_rates <- dcast(arms3_select, obs.times ~ arm, value.var="n1_cum_per")
-  abs_rates[,pl:= round(100*pl,1)][, tx:= round(100*tx,1)]
-  colnames(abs_rates) <- c("Time (days)", "Events in untreated (%)", "Events in treated (%)")
-  
-  arr_and_individ <- merge(abs_rates, arr_cis_select, by="Time (days)")
-  ft<- flextable(arr_and_individ)
-  ft<- width(ft,width=dim_pretty(ft)$widths)
-  
-  cat(paste0('##### ', strata_y[i], '\n\n'))
-  
-  flextable_to_rmd(ft)
-  
-  cat("\n\n")
-}
+arr_table(arr_cis)
 
 ```
 
@@ -1412,19 +1298,8 @@ ft_combined<- width(ft_combined,width=dim_pretty(ft_combined)$widths)
 
 ft_combined
 
-
 #format dataframe for each stratum for plotting
-arr_rel_cols<- list()
-for(i in 1: length(strata_y)){
-setDT(arr_cis[[i]])
-arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
-}
-
-arr_all <- do.call(rbind.data.frame, arr_rel_cols)
-
-#add in strata labels. Be explicit about levels.
-arr_all<- arr_all[, strata:= factor(strata, labels=strata_y,levels= c( "Male <65 years"           ,"Female <65 years","Male 65-75 years","Female 65-75 years","Male 75-85 years","Female  75-85 years","Male 85 years and over","Female 85 years and over"))]
-
+arr_all <- format_cis(arr_cis)
 ```
 
 #### Plots {.tabset}
@@ -1469,6 +1344,7 @@ tx_2_cis <- list()
 arr_2 <- list()
 rr_2 <- list()
 or_2<- list()
+arr_cis<- list()
 
 rate_compete<- as.data.frame(rep(0,nrep))
 
@@ -1496,6 +1372,10 @@ tx_2_cis[[i]]<- get_cis(tx_2[[i]],c(t1_times, t2_times))
 arr_2[[i]] = pl_2[[i]] - tx_2[[i]]
 rr_2[[i]] = tx_2[[i]]/pl_2[[i]]
 or_2[[i]] = (tx_2[[i]]/(1-tx_2[[i]])) / (pl_2[[i]]/(1-pl_2[[i]]))
+
+#calculate confidence interval for arr
+arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
+
 }
 
 ```
@@ -1504,65 +1384,18 @@ or_2[[i]] = (tx_2[[i]]/(1-tx_2[[i]])) / (pl_2[[i]]/(1-pl_2[[i]]))
 
 These plots show the cumulative incidence of a) recurrent stroke, b) death due to none-stroke cause and c) recurrent stroke, accounting for competing risk of death.
 
-##### Recurrent stroke outcome 
-
 ```{r plots of outcomes 0, fig.width=12, fig.height=6, results='asis'}
-plots_rec_str<- list()
-arms_x1<- list()
-for(i in 1:length(strata_y)){
-  
-  arms_x1[[i]] <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_str, l_ci = pl_2_cis[[i]]$l_ci_str, u_ci=pl_2_cis[[i]]$u_ci_str),
-                      tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_str, l_ci = tx_2_cis[[i]]$l_ci_str, u_ci=tx_2_cis[[i]]$u_ci_str))
-  
-  ## Create plots
-  setDT(arms_x1[[i]])
-  plots_rec_str[[i]] <- plot_strata_rates(arms_x1[[i]])
-}
+cat("\n \n") 
+cat("##### Recurrent stroke outcome \n \n" )
+plot_cif("str")
 
-(plots_rec_str[[1]]|plots_rec_str[[2]]|plots_rec_str[[3]]|plots_rec_str[[4]])/(plots_rec_str[[5]]|plots_rec_str[[6]]|plots_rec_str[[7]]|plots_rec_str[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke for each stratum")
+cat("\n \n")
+cat ("##### Competing risk outcome \n \n" )
+plot_cif("comp")
 
-```
-
-##### Competing outcome (none-stroke death) 
-
-```{r competing outcome plots 0,fig.width=12, fig.height=6, results='asis'}
-plots_comp = list()
-for(i in 1:length(strata_y)){
-  
-  arms_x2 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_comp, l_ci = pl_2_cis[[i]]$l_ci_comp, u_ci=pl_2_cis[[i]]$u_ci_comp),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_comp, l_ci = tx_2_cis[[i]]$l_ci_comp, u_ci=tx_2_cis[[i]]$u_ci_comp))
-  ## set upper limit on upper ci of 1 so it plots properly
-  
-  arms_x2<- arms_x2%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
-  ## Create plots
-  plots_comp[[i]] <- plot_strata_rates(arms_x2)
-
-}
-
-(plots_comp[[1]]|plots_comp[[2]]|plots_comp[[3]]|plots_comp[[4]])/(plots_comp[[5]]|plots_comp[[6]]|plots_comp[[7]]|plots_comp[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of competing risk for each stratum")
-
-```
-
-##### Recurrent stroke, accounting for competing risk of none-stroke death 
-
-```{r both outcome plots 0,fig.width=12, fig.height=6,  results='asis'}
-
-plot_main= list()
-for(i in 1:length(strata_y)){
-  
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "Placebo", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "Treatment", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
-  
-  
-  ## set upper limit on upper ci of 1 so it plots properly
-  
-  arms_x3<- arms_x3%>% mutate(u_ci_mod = ifelse(u_ci>1,1,u_ci))
-  ## Create plots
-  plot_main[[i]] <- plot_strata_rates(arms_x3)
-
-}
-
-(plot_main[[1]]|plot_main[[2]]|plot_main[[3]]|plot_main[[4]])/(plot_main[[5]]|plot_main[[6]]|plot_main[[7]]|plot_main[[8]])+plot_layout(guides="collect", axis_titles = "collect")+plot_annotation(title= "Cumulative incidence of recurrent stroke, accounting for competing risk of death")
+cat("\n \n") 
+cat("##### Recurrent stroke accounting for competing risk of death \n \n" )
+plot_cif("main")
 
 ```
 
@@ -1572,38 +1405,7 @@ These plots and tables show the absolute risk reduction for each stratum and ove
 
 ```{r format ARR 0, results='asis'}
 #create dataframes and tables of arr and event rates in each arm, for each stratum
-arr_cis<- list() 
-
-
-for(i in 1:length(strata_y)){
-  
-  arr_cis[[i]] <- as.data.frame(get_cis(arr_2[[i]], all_times))
-  setDT(arr_cis[[i]])
-  arr_cis[[i]][, time:= all_times]
-  arr_cis_select<- arr_cis[[i]][time %in% times_for_tables][,c("time","mean_main", "l_ci_main", "u_ci_main") ]
-  arr_cis_select[, mean_main:= round(mean_main*100,1)][, u_ci_main:=round(u_ci_main*100,1)][, l_ci_main:=round(l_ci_main*100,1)]
-  
-  colnames(arr_cis_select) <- c("Time (days)", "Absolute difference (%)", "Lower CI (%)", "Upper CI (%)")
-  
-  arms_x3 <- bind_rows(tibble(obs.times = c(t1_times, t2_times), arm = "pl", n1_cum_per = pl_2_cis[[i]]$mean_main, l_ci = pl_2_cis[[i]]$l_ci_main, u_ci=pl_2_cis[[i]]$u_ci_main),
-                 tibble(obs.times = c(t1_times, t2_times), arm = "tx", n1_cum_per = tx_2_cis[[i]]$mean_main, l_ci = tx_2_cis[[i]]$l_ci_main, u_ci=tx_2_cis[[i]]$u_ci_main))
-  
-  setDT(arms_x3)
-  arms3_select <- arms_x3[obs.times %in% times_for_tables]
-  abs_rates <- dcast(arms3_select, obs.times ~ arm, value.var="n1_cum_per")
-  abs_rates[,pl:= round(100*pl,1)][, tx:= round(100*tx,1)]
-  colnames(abs_rates) <- c("Time (days)", "Events in untreated (%)", "Events in treated (%)")
-  
-  arr_and_individ <- merge(abs_rates, arr_cis_select, by="Time (days)")
-  ft<- flextable(arr_and_individ)
-  ft<- width(ft,width=dim_pretty(ft)$widths)
-  
-  cat(paste0('##### ', strata_y[i], '\n\n'))
-  
-  flextable_to_rmd(ft)
-  
-  cat("\n\n")
-}
+arr_table(arr_cis)
 
 ```
 
@@ -1620,25 +1422,13 @@ colnames(arr_selection)<- c("Time (days)", "Absolute difference (%)", "Lower CI 
 
 ft_combined<- flextable(round(arr_selection,1))
 ft_combined<- width(ft_combined,width=dim_pretty(ft_combined)$widths)
-
 ft_combined
 
 #format dataframe for each stratum for plotting
-arr_rel_cols<- list()
-for(i in 1: length(strata_y)){
-setDT(arr_cis[[i]])
-arr_rel_cols[[i]]<-  arr_cis[[i]][,c("time", "mean_main", "l_ci_main", "u_ci_main")][, strata:=strata_y[i]][, mean_main:= 100*mean_main][, l_ci_main:= 100*l_ci_main] [,u_ci_main:= 100*u_ci_main]
-}
-
-arr_all <- do.call(rbind.data.frame, arr_rel_cols)
-
-#add in strata labels. Be explicit about levels.
-arr_all<- arr_all[, strata:= factor(strata, labels=strata_y,levels= c( "Male <65 years","Female <65 years","Male 65-75 years","Female 65-75 years","Male 75-85 years","Female  75-85 years","Male 85 years and over","Female 85 years and over"))]
-
+arr_all <- format_cis(arr_cis)
 ```
 
 #### Plots {.tabset}
-
 
 ##### Plot of ARR for each strata
 
@@ -1722,17 +1512,247 @@ ft_cod <- width(ft_cod,width=dim_pretty(ft_cod)$widths)
 ft_cod
 ```
 
-
-
 ## Appendix
-  
-  We pool the risk ratio at $t_1$, to find the calibrated relative risk after 18 months.
+
+### Risk ratio at T1
+
+We pool the risk ratio at $T_1$, to find the calibrated relative risk after 18 months.
 
 ```{r t1 pooled results printout, comment=NA}
 cat(paste("The estimated calibrated risk ratio is ", est_t1, " (95% confidence interval ", cis_t1[1], "-", cis_t1[2], ")", sep=""))
 ```
 
+### Verification of exponential model for rates
+
+
+#### Parametric survival model for LATCH {.tabset}
+
+We model the event rate with a parametric survival model to select the most appropriate distribution, using the flexsurv package in R. There are various choices for the model distribution (exponential, gamma, Weibull etc). We compare the hazard and survival plots for each distribution to a non-parametric model (the kernel, in black), and the AIC for each distribution.
+
+The exponential model allows much simpler calculations other models. The AICs are all similar (gamma is the lowest). Although other models have marginally better fits, the exponential model fit is acceptable, and for analytical simplicity, we choose an exponential model.
+
+
+##### Kaplan Meier curve
+
+
+```{r KM for whole population, warnings=FALSE, message=FALSE, fig.width=6,fig.height=4}
+
+s1<- survfit(Surv(survival_stroke_t2, censor_all_str_t2) ~ 1, data = latch_for_trident)
+km_plot<- survminer::ggsurvplot(s1, ylim=c(0.6, 1), xlim=c(0, 6*365.25), break.x.by = 365.25, xlab = "Year", risk.table =FALSE,surv.plot.height = 2,
+           ggtheme = theme_classic() ,censor=FALSE, legend="none", ylab="Survival free of recurrent stroke") 
+
+km_plot$plot+  scale_x_continuous(breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
+                                     labels = c(0,1,2,3,4,5,6))
+```
+
+
+
+```{r choose parametric model for event rate}
+
+# help here: https://www.r-bloggers.com/2019/06/parametric-survival-modeling/
+#from help page - choosing best model based on shape of distribution
+
+# cran vignette from flexsurv package also useful
+# https://cran.r-project.org/web/packages/flexsurv/vignettes/standsurv.html
+
+#add 0.5 to survival times so log models don't throw error
+latch_for_trident$survival_stroke_t2<- latch_for_trident$survival_stroke_t2+0.5
+#non-parametric model for comparison
+kernel_haz_est <- muhaz(latch_for_trident$survival_stroke_t2, latch_for_trident$censor_all_str_t2,min.time = 0, max.time = max(latch_for_trident$survival_stroke_t2[latch_for_trident$censor_all_str_t2 == 1]))
+kernel_haz <- data.table(time = kernel_haz_est$est.grid, est = kernel_haz_est$haz.est,method = "Kernel density")
+
+#vectors of all the options
+dists <- c("exp", "weibull",  "gamma", "lognormal", "llogis", "gengamma","gompertz")
+dists_long <- c("Exponential", "Weibull (AFT)", "Gamma", "Lognormal", "Log-logistic", "Generalized gamma","Gompertz")
+
+#parametric model - generate hazards and survival for different distributions, for whole dataset
+#initialise variables
+parametric_haz <- vector(mode = "list", length = length(dists))
+parametric_preds <- vector(mode = "list", length = length(dists))
+fit_test<- list()
+
+#loop through each distribution
+for (i in 1:(length(dists)-1)){
+  fit <- flexsurvreg(Surv((survival_stroke_t2+0.5), censor_all_str_t2) ~ 1, data = latch_for_trident, dist = dists[i]) 
+  fit_test[[i]]<- fit
+  #hazards for plot 1
+  parametric_haz[[i]] <- summary(fit, type = "hazard", ci = FALSE, tidy = TRUE)
+  parametric_haz[[i]]$method <- dists_long[i]
+  #survival for plot 2
+  parametric_preds[[i]] <- summary(fit, type = "survival", tidy=T)
+  parametric_preds[[i]]$method <- dists_long[i]
+  
+  }
+
+#add in gompertz separately as failed to initialize
+fit_gompertz <- flexsurvreg(Surv(survival_stroke_t2, censor_all_str_t2) ~ 1, data = latch_for_trident, dist = dists[7], inits=c(-1, 1/mean(as.numeric(latch_for_trident$surv_time_all_stroke)))) 
+parametric_haz[[length(dists)]] <- summary(fit_gompertz, type = "hazard", 
+                                     ci = FALSE, tidy = TRUE)
+parametric_haz[[length(dists)]]$method<- dists_long[length(dists)]
+parametric_preds[[length(dists)]] <- summary(fit_gompertz, type = "survival", 
+                                     ci = FALSE, tidy = TRUE)
+parametric_preds[[length(dists)]]$method<- dists_long[length(dists)]
+
+#join all together
+parametric_haz <- rbindlist(parametric_haz)
+haz <- rbind(kernel_haz, parametric_haz)
+haz[, method := factor(method,
+                       levels = c("Kernel density",
+                                  dists_long))]
+n_dists <- length(dists) 
+```
+##### Plot of survivals of various distributions
+
+```{r survival plots,fig.width=8,fig.height=4}
+
+parametric_preds_df<- rbindlist(parametric_preds, fill=TRUE)
+ggplot() + 
+  geom_line(aes(x=time, y=est, col = method, linetype = method ), data=parametric_preds_df) + 
+  geom_step(aes(x=time, y=surv), data=km_plot$data.survplot)+
+  xlab("Years") +ylab("Survival free of recurrent stroke") +
+  scale_x_continuous(breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
+                                     labels = c(0,1,2,3,4,5,6))
+```
+
+
+##### Plot of hazards of various distributions
+
+```{r hazard plot,fig.width=8,fig.height=4}
+
+ggplot(haz, aes(x = time, y = est, col = method, linetype = method)) +
+  geom_line() +
+  xlab("Days") + ylab("Hazard") + 
+  scale_colour_manual(name = "", 
+                      values = c("black", rainbow(n_dists))) +
+  scale_linetype_manual(name = "",
+                        values = c(1, rep_len(2:6, n_dists)))+
+  xlim(0, 365.25*6)+
+  xlab("Years") +
+  scale_x_continuous(breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
+                                     labels = c(0,1,2,3,4,5,6), limits = c(0,365.35*6))
+
+```
+
+
+
+##### Comparison of AIC
+
+```{r aic}
+
+parametric_haz <- vector(mode = "list", length = length(dists))
+fit_test<- list()
+fit_aic<- c()
+for (i in 1:(length(dists)-1)){
+  fit <- flexsurvreg(Surv(survival_stroke_t2, censor_all_str_t2) ~ 1, data = latch_for_trident, dist = dists[i]) 
+  fit_test[[i]]<- fit
+  fit_aic<- c(fit_aic, fit$AIC)
+}
+
+#add in gompertz separately
+fit_gompertz <- flexsurvreg(Surv(survival_stroke_t2, censor_all_str_t2) ~ 1, data = latch_for_trident, dist = dists[7], inits=c(-1, 1/mean(as.numeric(latch_for_trident$time_to_all_stroke)))) 
+fit_aic<-  c(fit_aic, fit_gompertz$AIC)
+#join all together
+parametric_aic<- as.data.frame(cbind(dists_long, round(fit_aic,2)))
+colnames(parametric_aic)<- c("Model", "AIC")
+ft<- flextable(parametric_aic)
+ft <- width(ft,width=dim_pretty(ft)$widths)
+ft
+
+```
+
+#### Model selection for competing risk {.tabset}
+
+The exponential model appears acceptable, so we choose this for analytic tractability.
+
+##### KM curve
+
+First, look at the Kaplan-Meier curve.
+
+```{r KM death rates LATCH, fig.height=4}
+s1<- survfit(Surv(time_to_comp_event_t2, comp_event_n_t2) ~ 1, data = latch_for_trident)
+km_plot<- survminer::ggsurvplot(s1, ylim=c(0, 1), xlim=c(0, 6*365.25), break.x.by = 365.25, xlab = "Year", risk.table =FALSE,surv.plot.height = 2,
+           ggtheme = theme_classic() ,censor=FALSE,,legend="none", ylab="Survival free of non-stroke death") 
+km_plot$plot+  scale_x_continuous(breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
+                                     labels = c(0,1,2,3,4,5,6))
+
+# ### to t1 only 
+# s1_t1<- survfit(Surv(time_to_comp_event_t1, comp_event_n_t1) ~ 1, data = latch_for_trident)
+# km_plot_t1<- survminer::ggsurvplot(s1_t1, ylim=c(0, 1), xlim=c(0, 1.5*365.25), break.x.by = 365.25/2, xlab = "Year", risk.table =FALSE,surv.plot.height = 2,
+#            ggtheme = theme(aspect.ratio = 1),legend="none", ylab="Survival free of recurrent stroke") 
+# km_plot_t1$plot+  scale_x_continuous(breaks = c(0,365.25),
+#                                      labels = c(0,1))
+
+```
+
+##### Parametric model
+
+Check if the exponential model is acceptable at t2.
+
+```{r choose parametric model for competing event rate}
+
+#add 0.5 to survival times so log models don't throw error
+latch_for_trident$time_to_comp_event<- latch_for_trident$time_to_comp_event+0.5
+latch_for_trident$time_to_comp_event_t2<- latch_for_trident$time_to_comp_event_t2+0.5
+
+#non-parametric model for comparison
+kernel_haz_est <- muhaz(as.difftime(latch_for_trident$time_to_comp_event, units="days"), latch_for_trident$comp_event_n)
+kernel_haz <- data.table(time = kernel_haz_est$est.grid, est = kernel_haz_est$haz.est,method = "Kernel density")
+
+#vectors of all the options
+dists <- c("exp", "weibull",  "gamma", "lognormal", "llogis", "gengamma","gompertz")
+dists_long <- c("Exponential", "Weibull (AFT)", "Gamma", "Lognormal", "Log-logistic", "Generalized gamma","Gompertz")
+
+#parametric model - generate hazards and survival for different distributions, for whole dataset
+#initialise variables
+parametric_haz <- vector(mode = "list", length = length(dists))
+parametric_preds <- vector(mode = "list", length = length(dists))
+fit_test<- list()
+
+#loop through each distribution
+for (i in 1:(length(dists)-1)){
+  fit <- flexsurvreg(Surv(time_to_comp_event_t2, comp_event_n_t2) ~ 1, data = latch_for_trident, dist = dists[i]) 
+  fit_test[[i]]<- fit
+  #hazards for plot 1
+  parametric_haz[[i]] <- summary(fit, type = "hazard", ci = FALSE, tidy = TRUE)
+  parametric_haz[[i]]$method <- dists_long[i]
+  #survival for plot 2
+  parametric_preds[[i]] <- summary(fit, type = "survival", tidy=T)
+  parametric_preds[[i]]$method <- dists_long[i]
+  
+  }
+
+#add in gompertz separately as failed to initialize
+fit_gompertz <- flexsurvreg(Surv(time_to_comp_event_t2, comp_event_n_t2) ~ 1, data = latch_for_trident, dist = dists[7], inits=c(-1, 1/mean(as.numeric(latch_for_trident$comp_event_n_t1)))) 
+parametric_haz[[length(dists)]] <- summary(fit_gompertz, type = "hazard", 
+                                     ci = FALSE, tidy = TRUE)
+parametric_haz[[length(dists)]]$method<- dists_long[length(dists)]
+parametric_preds[[length(dists)]] <- summary(fit_gompertz, type = "survival", 
+                                     ci = FALSE, tidy = TRUE)
+parametric_preds[[length(dists)]]$method<- dists_long[length(dists)]
+
+#join all together
+parametric_haz <- rbindlist(parametric_haz)
+haz <- rbind(kernel_haz, parametric_haz)
+haz[, method := factor(method,
+                       levels = c("Kernel density",
+                                  dists_long))]
+n_dists <- length(dists) 
+```
+
+
+```{r comp event plots,fig.width=8,fig.height=4}
+
+parametric_preds_df<- rbindlist(parametric_preds, fill=TRUE)
+ggplot() + 
+  geom_line(aes(x=time, y=est, col = method, linetype = method ), data=parametric_preds_df) + 
+  geom_step(aes(x=time, y=surv), data=km_plot$data.survplot)+
+  xlab("Years") +ylab("Survival free of recurrent stroke") +
+  scale_x_continuous(breaks = c(0,365.25,365.25*2, 365.25*3, 365.25*4, 365.25*5, 365.25*6),
+                                     labels = c(0,1,2,3,4,5,6))
+```
+
 \n
 \n
 
-
+## References
+\n
